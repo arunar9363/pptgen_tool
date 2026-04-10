@@ -1,0 +1,9 @@
+{
+  "name": "codez-pptx-root",
+  "version": "1.0.0",
+  "description": "Root — see backend/ for the actual app",
+  "scripts": {
+    "start": "cd backend && node server.js",
+    "install:backend": "cd backend && npm install"
+  }
+}
