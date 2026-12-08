@@ -1,12 +1,12 @@
 /**
  * aiStructurer.js
- * Uses Groq (LLaMA 3) to turn parsed markdown into a coherent 10–15 slide plan.
+ * Uses Groq to turn parsed markdown into a coherent 10–15 slide plan.
  * Returns a structured JSON slide plan that pptxGenerator.js can consume.
  */
 
 const Groq = require("groq-sdk");
+const { audiences } = require("../frontend/public/deck-kit");
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
 const SLIDE_TYPES = [
   "title",
@@ -23,7 +23,8 @@ const SLIDE_TYPES = [
   "conclusion",
 ];
 
-async function structureContent(parsed, rawMarkdown) {
+async function structureContent(parsed, rawMarkdown, options) {
+  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
   // Truncate raw markdown for AI to save tokens
   const truncated =
     rawMarkdown.length > 8000
@@ -44,12 +45,14 @@ FIRST 8000 CHARS OF CONTENT:
 ${truncated}
 
 REQUIREMENTS:
-1. Generate exactly 10–15 slides
+1. ${options ? `Aim for ${options.count} slides for ${audiences[options.audience]}. Use fewer if the source is too short.` : "Generate 10–15 slides."}
 2. Follow this flow: Title → Agenda → Executive Summary → Section content → Charts/Data → Conclusion/Key Takeaways
 3. Each slide must have a clear single message
 4. No walls of text — prefer bullets, data, visuals
 5. Detect where charts are needed (numerical data present)
 6. Keep body text concise: max 5 bullet points, each under 12 words
+7. Preserve source facts and units. Never invent measurements, outcomes, or comparisons.
+8. Use specific headlines drawn from the source. Merge repeated points and avoid promotional language.
 
 Respond ONLY with a valid JSON object in this exact format:
 {
@@ -129,17 +132,17 @@ Respond ONLY with a valid JSON object in this exact format:
 }
 
 Use only the slide types shown above. Include a mix of types — do NOT use only content_bullets.
-If the markdown has numerical data, include at least 1–2 data_chart slides with realistic data extracted from the content.
+When helpful, visualize exact numeric values from the source using a data_chart slide.
 Make the slide plan tell a coherent STORY, not just list sections.`;
 
   const response = await groq.chat.completions.create({
-    model: "llama-3.3-70b-versatile",
+    model: process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b",
     messages: [{ role: "user", content: prompt }],
     temperature: 0.3,
-    max_tokens: 4000,
+    max_completion_tokens: 4000,
   });
 
-  const raw = response.choices[0].message.content;
+  const raw = response.choices[0]?.message?.content || "";
 
   // Parse JSON — strip any markdown fences if present
   const clean = raw
@@ -156,8 +159,19 @@ Make the slide plan tell a coherent STORY, not just list sections.`;
   }
 
   // Validate and cap slide count
-  if (!slideStructure.slides || !Array.isArray(slideStructure.slides)) {
+  if (!Array.isArray(slideStructure?.slides) || !slideStructure.slides.length) {
     slideStructure = buildFallbackStructure(parsed);
+  }
+
+  if (options) {
+    if (slideStructure.slides.length > options.count) {
+      const slides = slideStructure.slides;
+      const closing = slides.at(-1);
+      slideStructure.slides = ["key_takeaways", "conclusion"].includes(closing?.type)
+        ? [...slides.slice(0, options.count - 1), closing]
+        : slides.slice(0, options.count);
+    }
+    return slideStructure;
   }
 
   if (slideStructure.slides.length > 15) {

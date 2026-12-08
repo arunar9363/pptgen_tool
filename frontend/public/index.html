@@ -1,866 +1,174 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Code EZ — MD to PPTX Generator</title>
-  <style>
-    @font-face {
-      font-family: 'Calibri';
-      src: local('Calibri'), local('Calibri Regular');
-      font-weight: 400;
-    }
-    @font-face {
-      font-family: 'Calibri';
-      src: local('Calibri Bold'), local('Calibri-Bold');
-      font-weight: 700 800;
-    }
-    @font-face {
-      font-family: 'Calibri Light';
-      src: local('Calibri Light'), local('Calibri-Light');
-      font-weight: 300;
-    }
-  </style>
-  <style>
-    /* ── Variables ── */
-    :root {
-      --bg: #06101f;
-      --bg2: #0a1628;
-      --bg3: #0d1f35;
-      --card: #0f2240;
-      --gold: #d4a843;
-      --gold-dim: rgba(212,168,67,0.12);
-      --teal: #1e8c8c;
-      --teal-dim: rgba(8, 9, 9, 0.12);
-      --white: #ffffff;
-      --gray: #c8d6e5;
-      --dim: #587399;
-      --danger: #e05252;
-      --success: #3ec97e;
-      --radius: 10px;
-      --gutter: clamp(16px, 4vw, 48px);
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      background: var(--bg);
-      color: var(--white);
-      font-family: 'Calibri', 'Calibri Light', Tahoma, Geneva, sans-serif;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
-
-    /* ── Noise overlay ── */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    /* ── Grid lines bg ── */
-    body::after {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(212,168,67,0.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(212,168,67,0.04) 1px, transparent 1px);
-      background-size: 60px 60px;
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    /* ── Header ── */
-    header {
-      position: relative;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 20px var(--gutter);
-      border-bottom: 1px solid rgba(212,168,67,0.15);
-    }
-
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .logo-mark {
-      width: 38px;
-      height: 38px;
-      background: var(--gold);
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'Calibri', sans-serif;
-      font-weight: 700;
-      font-size: 16px;
-      color: var(--bg);
-    }
-
-    .logo-text {
-      font-family: 'Calibri', sans-serif;
-      font-weight: 700;
-      font-size: 20px;
-      letter-spacing: -0.5px;
-    }
-
-    .logo-text span { color: var(--gold); }
-
-    .badge {
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--dim);
-      background: var(--bg3);
-      border: 1px solid rgba(88,115,153,0.3);
-      padding: 4px 12px;
-      border-radius: 20px;
-    }
-
-    /* ── Main layout ── */
-    main {
-      position: relative;
-      z-index: 1;
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 48px var(--gutter) 80px;
-    }
-
-    /* ── Hero ── */
-    .hero {
-      text-align: center;
-      margin-bottom: 48px;
-      animation: fadeUp 0.6s ease both;
-    }
-
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(24px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-
-    .hero-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--gold);
-      background: var(--gold-dim);
-      border: 1px solid rgba(212,168,67,0.25);
-      padding: 5px 14px;
-      border-radius: 20px;
-      margin-bottom: 20px;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-    }
-
-    .hero h1 {
-      font-family: 'Calibri', sans-serif;
-      font-size: clamp(32px, 6vw, 56px);
-      font-weight: 700;
-      line-height: 1.1;
-      letter-spacing: -1px;
-      margin-bottom: 16px;
-    }
-
-    .hero h1 .gold { color: var(--gold); }
-    .hero h1 .teal { color: var(--teal); }
-
-    .hero p {
-      font-size: 16px;
-      color: var(--dim);
-      max-width: 540px;
-      margin: 0 auto;
-      line-height: 1.6;
-    }
-
-    /* ── Card ── */
-    .card {
-      background: var(--card);
-      border: 1px solid rgba(212,168,67,0.12);
-      border-radius: 16px;
-      overflow: hidden;
-    }
-
-    /* ── Tabs ── */
-    .tabs {
-      display: flex;
-      border-bottom: 1px solid rgba(88,115,153,0.2);
-    }
-
-    .tab {
-      flex: 1;
-      padding: 16px;
-      background: none;
-      border: none;
-      cursor: pointer;
-      font-family: 'Calibri', sans-serif;
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--dim);
-      transition: all 0.2s;
-      border-bottom: 2px solid transparent;
-      margin-bottom: -1px;
-    }
-
-    .tab:hover { color: var(--white); }
-
-    .tab.active {
-      color: var(--gold);
-      border-bottom-color: var(--gold);
-      background: rgba(212,168,67,0.04);
-    }
-
-    .tab-panel { display: none; padding: 28px; }
-    .tab-panel.active { display: block; }
-
-    /* ── Upload zone ── */
-    .upload-zone {
-      border: 2px dashed rgba(212,168,67,0.25);
-      border-radius: 12px;
-      padding: 48px 24px;
-      text-align: center;
-      cursor: pointer;
-      transition: all 0.25s;
-      position: relative;
-    }
-
-    .upload-zone:hover,
-    .upload-zone.drag-over {
-      border-color: var(--gold);
-      background: var(--gold-dim);
-    }
-
-    .upload-zone input[type=file] {
-      position: absolute;
-      inset: 0;
-      opacity: 0;
-      cursor: pointer;
-      width: 100%;
-      height: 100%;
-    }
-
-    .upload-icon {
-      font-size: 40px;
-      margin-bottom: 12px;
-      display: block;
-    }
-
-    .upload-zone h3 {
-      font-family: 'Calibri', sans-serif;
-      font-size: 17px;
-      font-weight: 700;
-      margin-bottom: 6px;
-      color: var(--white);
-    }
-
-    .upload-zone p {
-      font-size: 13px;
-      color: var(--dim);
-    }
-
-    .file-selected {
-      display: none;
-      align-items: center;
-      gap: 12px;
-      background: var(--bg3);
-      border: 1px solid rgba(212,168,67,0.3);
-      padding: 12px 16px;
-      border-radius: 8px;
-      margin-top: 14px;
-    }
-
-    .file-selected.show { display: flex; }
-
-    .file-icon { font-size: 24px; }
-
-    .file-name {
-      flex: 1;
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--white);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .file-size { font-size: 12px; color: var(--dim); }
-
-    .btn-clear {
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: var(--dim);
-      font-size: 18px;
-      line-height: 1;
-      transition: color 0.2s;
-    }
-    .btn-clear:hover { color: var(--danger); }
-
-    /* ── Textarea ── */
-    textarea {
-      width: 100%;
-      min-height: 280px;
-      background: var(--bg3);
-      border: 1px solid rgba(88,115,153,0.25);
-      border-radius: 10px;
-      padding: 16px;
-      color: var(--white);
-      font-family: 'DM Mono', 'Fira Code', 'Courier New', monospace;
-      font-size: 13px;
-      line-height: 1.6;
-      resize: vertical;
-      transition: border-color 0.2s;
-      outline: none;
-    }
-
-    textarea:focus { border-color: var(--gold); }
-    textarea::placeholder { color: var(--dim); }
-
-    .char-count {
-      text-align: right;
-      font-size: 12px;
-      color: var(--dim);
-      margin-top: 6px;
-    }
-
-    .char-count.warn { color: var(--danger); }
-
-    /* ── Generate button ── */
-    .btn-generate {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      width: 100%;
-      padding: 16px 24px;
-      background: var(--gold);
-      color: var(--bg);
-      font-family: 'Calibri', sans-serif;
-      font-size: 16px;
-      font-weight: 700;
-      border: none;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: all 0.25s;
-      margin-top: 20px;
-      letter-spacing: 0.3px;
-    }
-
-    .btn-generate:hover:not(:disabled) {
-      background: #e8bc55;
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(212,168,67,0.3);
-    }
-
-    .btn-generate:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      transform: none;
-    }
-
-    /* ── Progress ── */
-    .progress-section {
-      display: none;
-      margin-top: 24px;
-    }
-
-    .progress-section.show { display: block; }
-
-    .progress-steps {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-
-    .step {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex: 1;
-      background: var(--bg3);
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 12px;
-      color: var(--dim);
-      border: 1px solid transparent;
-      transition: all 0.3s;
-    }
-
-    .step.active {
-      color: var(--gold);
-      border-color: rgba(212,168,67,0.3);
-      background: var(--gold-dim);
-    }
-
-    .step.done {
-      color: var(--success);
-      border-color: rgba(62,201,126,0.2);
-    }
-
-    .step-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: currentColor;
-      flex-shrink: 0;
-    }
-
-    .step.active .step-dot {
-      animation: pulse 1s ease infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50%       { opacity: 0.5; transform: scale(0.7); }
-    }
-
-    .progress-bar-wrap {
-      background: var(--bg3);
-      border-radius: 4px;
-      height: 4px;
-      overflow: hidden;
-    }
-
-    .progress-bar {
-      height: 100%;
-      background: linear-gradient(90deg, var(--gold), var(--teal));
-      border-radius: 4px;
-      transition: width 0.4s ease;
-      width: 0%;
-    }
-
-    /* ── Result ── */
-    .result-section {
-      display: none;
-      margin-top: 24px;
-      animation: fadeUp 0.4s ease both;
-    }
-
-    .result-section.show { display: block; }
-
-    .result-card {
-      background: rgba(62,201,126,0.08);
-      border: 1px solid rgba(62,201,126,0.3);
-      border-radius: 12px;
-      padding: 24px;
-      display: flex;
-      align-items: center;
-      gap: 20px;
-    }
-
-    .result-icon { font-size: 40px; }
-
-    .result-info { flex: 1; }
-    .result-info h3 {
-      font-family: 'Calibri', sans-serif;
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--success);
-      margin-bottom: 4px;
-    }
-    .result-info p {
-      font-size: 13px;
-      color: var(--dim);
-    }
-
-    .btn-download {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 20px;
-      background: var(--success);
-      color: var(--bg);
-      font-family: 'Calibri', sans-serif;
-      font-size: 14px;
-      font-weight: 700;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      text-decoration: none;
-      transition: all 0.2s;
-    }
-
-    .btn-download:hover {
-      background: #50dba0;
-      transform: translateY(-1px);
-    }
-
-    /* ── Error ── */
-    .error-section {
-      display: none;
-      margin-top: 16px;
-      background: rgba(224,82,82,0.08);
-      border: 1px solid rgba(224,82,82,0.3);
-      border-radius: 10px;
-      padding: 16px 20px;
-      font-size: 14px;
-      color: var(--danger);
-    }
-
-    .error-section.show { display: flex; align-items: flex-start; gap: 10px; }
-
-    /* ── Stats bar ── */
-    .stats-bar {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-bottom: 32px;
-      animation: fadeUp 0.6s 0.2s ease both;
-      opacity: 0;
-      animation-fill-mode: both;
-    }
-
-    .stat {
-      background: var(--bg3);
-      border: 1px solid rgba(88,115,153,0.15);
-      border-radius: 10px;
-      padding: 16px 20px;
-      text-align: center;
-    }
-
-    .stat-num {
-      font-family: 'Calibri', sans-serif;
-      font-size: 24px;
-      font-weight: 700;
-      color: var(--gold);
-      margin-bottom: 4px;
-    }
-
-    .stat-label {
-      font-size: 12px;
-      color: var(--dim);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    /* ── Responsive ── */
-    @media (max-width: 600px) {
-      .progress-steps { flex-direction: column; }
-      .stats-bar { grid-template-columns: repeat(3, 1fr); gap: 8px; }
-      .result-card { flex-direction: column; align-items: flex-start; }
-      .stat-num { font-size: 20px; }
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f6f0">
+  <title>PPT-Gen tool</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script src="/deck-kit.js" defer></script>
+  <script src="/studio.js" defer></script>
 </head>
 <body>
-
-  <!-- Header -->
-  <header>
-    <div class="logo">
-      <div class="logo-mark">EZ</div>
-      <div class="logo-text">Code <span>EZ</span></div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">PPT-Gen tool</span>
+        <span class="brand-divider"></span>
+        <span class="brand-context">Studio</span>
+      </div>
+      <div class="actions">
+        <input type="file" id="file-input" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+        <button type="button" id="import-button" class="button button-secondary"><span aria-hidden="true">↑</span> Select .md file</button>
+        <button type="button" id="build-button" class="button button-primary" aria-keyshortcuts="Control+Enter Meta+Enter" disabled>
+          <span class="build-spinner" id="build-spinner" aria-hidden="true" hidden></span>
+          <span id="build-label">Build PPT</span>
+        </button>
+      </div>
     </div>
-    <div class="badge">Hackathon 2026 · MD → PPTX</div>
   </header>
 
-  <main>
-    <!-- Hero -->
-    <div class="hero">
-      <div class="hero-tag">
-        <span>⚡</span>
-        AI-Powered Presentation Generator
+  <main class="shell">
+    <div class="page-heading">
+      <div>
+        <h1>Presentation studio</h1>
+        <p id="document-name">Quarterly operating review</p>
       </div>
-      <h1>
-        Drop your <span class="gold">Markdown.</span><br />
-        Get a <span class="teal">Presentation.</span>
-      </h1>
-      <p>Upload any .md research report and our AI pipeline transforms it into a structured, visually professional .pptx in under a minute.</p>
+      <div id="save-status" class="save-status" role="status"><span aria-hidden="true"></span><strong>Example deck</strong></div>
     </div>
 
-    <!-- Stats -->
-    <div class="stats-bar">
-      <div class="stat">
-        <div class="stat-num">10–15</div>
-        <div class="stat-label">Slides generated</div>
-      </div>
-      <div class="stat">
-        <div class="stat-num">5 MB</div>
-        <div class="stat-label">Max file size</div>
-      </div>
-      <div class="stat">
-        <div class="stat-num">&lt;60s</div>
-        <div class="stat-label">Generation time</div>
-      </div>
+    <p class="notice" id="notice" role="status" hidden></p>
+    <div class="notice build-result" id="build-result" hidden>
+      <span id="build-result-text" role="status"></span>
+      <a id="download-again" download>Download .pptx</a>
     </div>
 
-    <!-- Main card -->
-    <div class="card">
-      <div class="tabs">
-        <button class="tab active" onclick="switchTab('upload')">📁 Upload .md File</button>
-        <button class="tab" onclick="switchTab('paste')">✏️ Paste Markdown</button>
-      </div>
-
-      <!-- Upload tab -->
-      <div id="tab-upload" class="tab-panel active">
-        <div
-          class="upload-zone"
-          id="uploadZone"
-          ondragover="handleDragOver(event)"
-          ondragleave="handleDragLeave(event)"
-          ondrop="handleDrop(event)"
-        >
-          <input type="file" id="fileInput" accept=".md,text/markdown,text/plain" onchange="handleFileSelect(event)" />
-          <span class="upload-icon">📄</span>
-          <h3>Drag & drop your .md file here</h3>
-          <p>or click to browse · Max 5 MB</p>
-        </div>
-
-        <div class="file-selected" id="fileInfo">
-          <span class="file-icon">📝</span>
-          <span class="file-name" id="fileName">—</span>
-          <span class="file-size" id="fileSize">—</span>
-          <button class="btn-clear" onclick="clearFile()" title="Remove">✕</button>
-        </div>
-
-        <button class="btn-generate" id="btnUpload" onclick="generate('upload')" disabled>
-          <span>✨</span> Generate Presentation
-        </button>
-      </div>
-
-      <!-- Paste tab -->
-      <div id="tab-paste" class="tab-panel">
-        <textarea
-          id="pasteArea"
-          placeholder="# Your Report Title&#10;&#10;## Section 1&#10;Paste your full markdown content here..."
-          oninput="updateCharCount()"
-        ></textarea>
-        <div class="char-count" id="charCount">0 / 5,000,000 chars</div>
-
-        <button class="btn-generate" id="btnPaste" onclick="generate('paste')" disabled>
-          <span>✨</span> Generate Presentation
-        </button>
-      </div>
-
-      <!-- Progress (shared) -->
-      <div class="progress-section" id="progressSection" style="padding: 0 28px;">
-        <div class="progress-steps">
-          <div class="step" id="step1"><span class="step-dot"></span>Parsing markdown</div>
-          <div class="step" id="step2"><span class="step-dot"></span>AI planning slides</div>
-          <div class="step" id="step3"><span class="step-dot"></span>Rendering PPTX</div>
-          <div class="step" id="step4"><span class="step-dot"></span>Done</div>
-        </div>
-        <div class="progress-bar-wrap">
-          <div class="progress-bar" id="progressBar"></div>
-        </div>
-        <p style="font-size: 12px; color: var(--dim); margin-top: 8px; text-align: center;" id="progressMsg">
-          Starting generation...
-        </p>
-      </div>
-
-      <!-- Error -->
-      <div class="error-section" id="errorSection" style="margin: 0 28px 20px;">
-        <span>⚠️</span>
-        <span id="errorText">Something went wrong.</span>
-      </div>
-
-      <!-- Result -->
-      <div class="result-section" id="resultSection" style="padding: 0 28px 28px;">
-        <div class="result-card">
-          <span class="result-icon">🎉</span>
-          <div class="result-info">
-            <h3>Presentation ready!</h3>
-            <p id="resultMeta">Generated successfully.</p>
+    <div class="workspace-grid">
+      <section id="workspace" class="workspace panel" aria-label="Presentation workspace">
+        <div class="panel-toolbar">
+          <div class="tab-group" role="group" aria-label="Workspace view">
+            <button type="button" class="tab active" id="slides-tab" aria-pressed="true">Slides <span id="deck-count"></span></button>
+            <button type="button" class="tab" id="source-tab" aria-pressed="false">Markdown</button>
           </div>
-          <a class="btn-download" id="downloadLink" href="#" download>
-            ⬇ Download .pptx
-          </a>
+          <button type="button" class="button button-small" id="add-slide"><span aria-hidden="true">+</span> Add slide</button>
         </div>
-      </div>
 
-    </div><!-- /card -->
+        <div id="slides-view">
+          <div class="slide-stage" id="slide-stage">
+            <div class="canvas" id="canvas" aria-label="Slide preview"></div>
+          </div>
+          <div class="stage-toolbar">
+            <div class="slide-caption">
+              <span class="slide-position" id="slide-position"></span>
+              <span id="slide-caption"></span>
+            </div>
+            <div class="stage-controls" aria-label="Slide navigation">
+              <button type="button" id="prev-slide" class="icon-button" aria-label="Previous slide" title="Previous slide">‹</button>
+              <button type="button" id="next-slide" class="icon-button" aria-label="Next slide" title="Next slide">›</button>
+            </div>
+          </div>
+          <div id="filmstrip" class="filmstrip" aria-label="Slides in this deck"></div>
+        </div>
+
+        <div id="source-view" hidden>
+          <div class="source-layout">
+            <div class="source-editor">
+              <label for="markdown" class="source-label">Markdown source</label>
+              <textarea id="markdown" spellcheck="false" placeholder="Select or drop a .md file, or paste Markdown here."></textarea>
+            </div>
+            <aside class="outline" aria-label="Markdown outline">
+              <h2>Outline</h2>
+              <div id="outline-list"></div>
+            </aside>
+          </div>
+          <div class="source-footer">
+            <span id="source-meta"></span>
+            <button type="button" class="text-button" id="restore-example">Load example</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="inspector panel" aria-label="Presentation settings">
+        <div class="panel-toolbar inspector-toolbar">
+          <div class="tab-group" role="group" aria-label="Settings view">
+            <button type="button" class="tab active" id="deck-tab" aria-pressed="true">Deck</button>
+            <button type="button" class="tab" id="slide-tab" aria-pressed="false">Slide</button>
+          </div>
+          <span class="aspect-ratio" title="Widescreen slide format">16:9</span>
+        </div>
+
+        <div class="inspector-body" id="deck-settings">
+          <section class="setting-group">
+            <h2>Theme</h2>
+            <div id="theme-options" class="theme-options" role="group" aria-label="Theme"></div>
+          </section>
+
+          <section class="setting-group">
+            <h2>Target length</h2>
+            <div id="length-options" class="segment" role="group" aria-label="Target slide count"></div>
+            <p class="field-note">Used the next time you build slides.</p>
+          </section>
+
+          <section class="setting-group">
+            <label for="audience">Audience</label>
+            <select id="audience">
+              <option value="general">General audience</option>
+              <option value="executive">Executive briefing</option>
+              <option value="technical">Technical audience</option>
+              <option value="classroom">Classroom</option>
+            </select>
+          </section>
+
+          <section class="setting-group title-setting">
+            <label for="deck-title">Presentation name</label>
+            <input id="deck-title" type="text" maxlength="160" placeholder="Untitled presentation">
+          </section>
+        </div>
+
+        <div class="inspector-body" id="slide-settings" hidden>
+          <div class="slide-editor-head">
+            <h2 id="edit-slide-label">Slide</h2>
+            <div class="stage-controls" aria-label="Reorder slide">
+              <button type="button" id="move-left" class="icon-button" aria-label="Move slide earlier" title="Move slide earlier">←</button>
+              <button type="button" id="move-right" class="icon-button" aria-label="Move slide later" title="Move slide later">→</button>
+            </div>
+          </div>
+          <div id="slide-fields"></div>
+          <div class="edit-actions">
+            <button type="button" class="text-button" id="duplicate-slide">Duplicate</button>
+            <button type="button" class="text-button danger" id="delete-slide">Delete slide</button>
+          </div>
+        </div>
+
+        <footer class="inspector-footer" id="deck-export">
+          <button type="button" id="export-button" class="button button-export">Export PowerPoint <span aria-hidden="true">↓</span></button>
+          <span>Editable .pptx <span aria-hidden="true">·</span> Widescreen</span>
+        </footer>
+      </aside>
+    </div>
+
+    <section class="how-it-works panel" aria-labelledby="how-it-works-title">
+      <h2 id="how-it-works-title">How it works</h2>
+      <ol>
+        <li>
+          <h3>Add your Markdown</h3>
+          <p>Use <strong>Select .md file</strong>, drop a file into the workspace, or paste text in the Markdown tab. Use <code>#</code> for the presentation title and <code>##</code> for sections.</p>
+        </li>
+        <li>
+          <h3>Build the slides</h3>
+          <p>Click <strong>Build PPT</strong>. The tool uses section headings as slide titles, turns paragraphs and lists into slide text, and keeps tables editable.</p>
+        </li>
+        <li>
+          <h3>Download and edit</h3>
+          <p>Your <code>.pptx</code> downloads when it’s ready. To make changes, open the <strong>Slide</strong> tab, edit your slides, then click <strong>Export PowerPoint</strong>.</p>
+        </li>
+      </ol>
+    </section>
   </main>
 
-  <script>
-    // ── State ──────────────────────────────────────────────────────────────────
-    let selectedFile = null;
-    const MAX_BYTES = 5 * 1024 * 1024;
-
-    // Auto-detect backend URL
-    const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-      ? `http://localhost:${window.location.port || 3000}`
-      : window.location.origin;
-
-    // ── Tabs ───────────────────────────────────────────────────────────────────
-    function switchTab(tab) {
-      document.querySelectorAll('.tab').forEach((t, i) => {
-        t.classList.toggle('active', (tab === 'upload' ? 0 : 1) === i);
-      });
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-      document.getElementById(`tab-${tab}`).classList.add('active');
-      hideProgress(); hideError(); hideResult();
-    }
-
-    // ── File handling ──────────────────────────────────────────────────────────
-    function handleDragOver(e) {
-      e.preventDefault();
-      document.getElementById('uploadZone').classList.add('drag-over');
-    }
-    function handleDragLeave(e) {
-      document.getElementById('uploadZone').classList.remove('drag-over');
-    }
-    function handleDrop(e) {
-      e.preventDefault();
-      document.getElementById('uploadZone').classList.remove('drag-over');
-      const file = e.dataTransfer.files[0];
-      if (file) processFile(file);
-    }
-    function handleFileSelect(e) {
-      const file = e.target.files[0];
-      if (file) processFile(file);
-    }
-
-    function processFile(file) {
-      if (!file.name.endsWith('.md') && file.type !== 'text/markdown' && file.type !== 'text/plain') {
-        showError('Please upload a .md (Markdown) file.');
-        return;
-      }
-      if (file.size > MAX_BYTES) {
-        showError(`File is too large (${formatBytes(file.size)}). Max is 5 MB.`);
-        return;
-      }
-      selectedFile = file;
-      document.getElementById('fileInfo').classList.add('show');
-      document.getElementById('fileName').textContent = file.name;
-      document.getElementById('fileSize').textContent = formatBytes(file.size);
-      document.getElementById('btnUpload').disabled = false;
-      hideError(); hideResult();
-    }
-
-    function clearFile() {
-      selectedFile = null;
-      document.getElementById('fileInput').value = '';
-      document.getElementById('fileInfo').classList.remove('show');
-      document.getElementById('btnUpload').disabled = true;
-      hideResult();
-    }
-
-    function updateCharCount() {
-      const val = document.getElementById('pasteArea').value;
-      const count = val.length;
-      const el = document.getElementById('charCount');
-      el.textContent = `${count.toLocaleString()} / 5,000,000 chars`;
-      el.classList.toggle('warn', count > 4800000);
-      document.getElementById('btnPaste').disabled = count < 10;
-    }
-
-    // ── Generate ───────────────────────────────────────────────────────────────
-    async function generate(mode) {
-      hideError(); hideResult(); showProgress();
-
-      setStep(1);
-      setProgress(10, 'Parsing your markdown...');
-
-      try {
-        let body;
-        let headers = {};
-
-        if (mode === 'upload') {
-          if (!selectedFile) { showError('Please select a file.'); hideProgress(); return; }
-          const form = new FormData();
-          form.append('mdFile', selectedFile);
-          body = form;
-        } else {
-          const md = document.getElementById('pasteArea').value.trim();
-          if (!md) { showError('Please paste some markdown content.'); hideProgress(); return; }
-          headers['Content-Type'] = 'application/json';
-          body = JSON.stringify({ markdown: md });
-        }
-
-        setStep(2);
-        setProgress(35, 'AI is planning your slides (this may take 20–40s)...');
-
-        const res = await fetch(`${API_BASE}/api/generate`, {
-          method: 'POST',
-          headers,
-          body,
-        });
-
-        setStep(3);
-        setProgress(75, 'Rendering PPTX file...');
-
-        if (!res.ok) {
-          let errMsg = `Server error ${res.status}`;
-          try {
-            const j = await res.json();
-            errMsg = j.error || j.details || errMsg;
-          } catch (_) {}
-          throw new Error(errMsg);
-        }
-
-        const blob = await res.blob();
-        const slideCount = res.headers.get('X-Slide-Count') || '?';
-        const titleRaw = res.headers.get('X-Title') || '';
-        const title = titleRaw ? decodeURIComponent(titleRaw) : 'Presentation';
-        const fname = `${title.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 40)}.pptx`;
-
-        const url = URL.createObjectURL(blob);
-        const dl = document.getElementById('downloadLink');
-        dl.href = url;
-        dl.download = fname;
-
-        setStep(4);
-        setProgress(100, 'Done!');
-
-        setTimeout(() => {
-          hideProgress();
-          document.getElementById('resultMeta').textContent =
-            `${slideCount} slides · ${formatBytes(blob.size)} · Ready to open in PowerPoint, Google Slides & LibreOffice`;
-          showResult();
-        }, 600);
-
-      } catch (err) {
-        hideProgress();
-        showError(err.message || 'Unknown error. Check your API key and try again.');
-      }
-    }
-
-    // ── Progress helpers ───────────────────────────────────────────────────────
-    function showProgress() {
-      document.getElementById('progressSection').classList.add('show');
-      ['step1','step2','step3','step4'].forEach(id => {
-        const el = document.getElementById(id);
-        el.classList.remove('active','done');
-      });
-    }
-    function hideProgress() {
-      document.getElementById('progressSection').classList.remove('show');
-    }
-    function setStep(n) {
-      for (let i = 1; i <= 4; i++) {
-        const el = document.getElementById(`step${i}`);
-        el.classList.remove('active','done');
-        if (i < n) el.classList.add('done');
-        if (i === n) el.classList.add('active');
-      }
-    }
-    function setProgress(pct, msg) {
-      document.getElementById('progressBar').style.width = pct + '%';
-      document.getElementById('progressMsg').textContent = msg;
-    }
-
-    function showResult() { document.getElementById('resultSection').classList.add('show'); }
-    function hideResult() { document.getElementById('resultSection').classList.remove('show'); }
-
-    function showError(msg) {
-      const el = document.getElementById('errorSection');
-      document.getElementById('errorText').textContent = msg;
-      el.classList.add('show');
-    }
-    function hideError() { document.getElementById('errorSection').classList.remove('show'); }
-
-    function formatBytes(b) {
-      if (b < 1024) return b + ' B';
-      if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
-      return (b/1048576).toFixed(2) + ' MB';
-    }
-  </script>
+  <footer class="site-footer">
+    <p class="shell">© <a href="https://www.linkedin.com/in/arun-pratap-singh-944491292/" target="_blank" rel="noopener noreferrer">Arunn Pratap Singh</a>. All rights reserved.</p>
+  </footer>
 </body>
 </html>

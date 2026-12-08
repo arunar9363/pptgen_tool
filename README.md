@@ -1,155 +1,90 @@
-# Code EZ — MD to PPTX Generator
-> Hackathon 2026 · AI-powered Markdown → PowerPoint pipeline
+# PPT-Gen tool
 
-## 🏗 Architecture
+Turn Markdown files into editable PowerPoint presentations. Build a deck from notes or reports, review the slides in your browser, and download a widescreen `.pptx`.
 
-```
-User uploads .md file
-        │
-        ▼
-┌──────────────────────┐
-│  Frontend (index.html)│  Static HTML served by Express
-│  Upload / Paste UI   │  Drag & drop or paste markdown
-└──────────┬───────────┘
-           │ POST /api/generate
-           ▼
-┌──────────────────────┐
-│  markdownParser.js   │  Parse headings, bullets, tables, numeric blocks
-└──────────┬───────────┘
-           │
-           ▼
-┌──────────────────────┐
-│  aiStructurer.js     │  Groq LLaMA-3.3-70b → 10–15 slide JSON plan
-└──────────┬───────────┘
-           │
-           ▼
-┌──────────────────────┐
-│  pptxGenerator.js    │  pptxgenjs → themed .pptx buffer
-└──────────┬───────────┘
-           │
-           ▼
-     .pptx download
-```
+## Quick start
 
-### Slide Types Supported
-- `title` — Large title + subtitle
-- `agenda` — Numbered list with separators
-- `executive_summary` — Highlighted bullet points
-- `content_bullets` — Standard bullet slide
-- `content_two_col` — Two-column comparison card
-- `data_chart` — Bar/line/pie/area chart from extracted data
-- `data_table` — Formatted data table with header
-- `infographic_process` — Step-by-step flow boxes with arrows
-- `infographic_comparison` — VS-style two-panel comparison
-- `key_takeaways` — Accent-bar highlight cards
-- `conclusion` — Message box + supporting bullets
+You’ll need **Node.js 18 or later** and **npm**. Clone the repository, then run these commands from its root directory.
 
-## 🚀 Local Setup
-
-```bash
-# 1. Clone and enter
-git clone <your-repo-url>
-cd codez-pptx-generator
-
-# 2. Install backend deps
-cd backend
-npm install
-
-# 3. Set env variables
-cp .env.example .env
-# Edit .env → add your GROQ_API_KEY
-
-# 4. Run
+```sh
+npm ci --prefix backend
 npm start
-# Server starts on http://localhost:3000
-# Frontend is served automatically at the same URL
 ```
 
-## ☁️ Deploy on Render
+Open the app in your browser. [Open PPT-Gen tool](http://localhost:3000)
 
-1. Push this repo to GitHub
-2. Go to [render.com](https://render.com) → New Web Service
-3. Connect your GitHub repo
-4. Settings:
-   - **Build Command:** `cd backend && npm install`
-   - **Start Command:** `cd backend && npm start`
-   - **Root Directory:** `.` (leave blank)
-5. Environment Variables:
-   - `GROQ_API_KEY` → your Groq API key
-6. Click **Deploy**
+**Build PPT** runs on the app server and uses the Markdown you provide. Drafts are saved in the current browser.
 
-The `render.yaml` in root handles this automatically if you use Render's Blueprint deploy.
+## Build a presentation
 
-## 🔑 Getting a Groq API Key
+1. Click **Select .md file**, drop a Markdown file into the workspace, or paste text in the **Markdown** tab. Use **Load example** to try it with sample content.
+2. Choose **Editorial**, **Ledger**, or **After hours** in the **Deck** tab. You can also set the audience and target slide count.
+3. Click **Build PPT**. The app builds the slides and downloads the PowerPoint file.
+4. To revise the result, open the **Slides** view and use the **Slide** tab to edit titles, text, and speaker notes. Add, duplicate, reorder, or delete slides, then click **Export PowerPoint** for an updated file.
 
-1. Go to [console.groq.com](https://console.groq.com)
-2. Sign up / log in
-3. API Keys → Create new key
-4. Copy and paste into Render env vars
+Markdown uploads support files up to **5 MB**. The editor supports decks of up to **30 slides**. The final slide count depends on the headings, text, and tables in your document.
 
-## 📋 API Reference
+### Example Markdown
 
-### `POST /api/generate`
+```markdown
+# Release readiness
 
-**Option A — File upload:**
-```
-Content-Type: multipart/form-data
-Body: mdFile = <.md file, max 5MB>
-```
+## What’s ready
 
-**Option B — Raw text:**
-```json
-Content-Type: application/json
-Body: { "markdown": "# Your content here..." }
+- The changes passed acceptance testing.
+- The rollout checklist is complete.
+
+## Rollout status
+
+| Phase    | Status      |
+| -------- | ----------- |
+| Pilot    | Complete    |
+| Rollout  | In progress |
+
+## Next steps
+
+- Review the pilot feedback.
+- Confirm the rollout date.
 ```
 
-**Response:**
-- `200 OK` → `.pptx` binary file
-- Headers: `X-Slide-Count`, `X-Title`
-- `400` → validation error
-- `500` → generation error
+Use `#` for the cover title and `##` for sections. The app turns paragraphs and lists into slide text and creates editable PowerPoint tables from Markdown tables.
 
-### `GET /api/health`
-Returns `{ "status": "ok" }`
+## How it works
 
-## 📁 Project Structure
-
-```
-codez-pptx-generator/
-├── backend/
-│   ├── server.js           # Express server, routes
-│   ├── markdownParser.js   # Markdown → structured data
-│   ├── aiStructurer.js     # Groq AI → slide JSON plan
-│   ├── pptxGenerator.js    # pptxgenjs → .pptx buffer
-│   ├── package.json
-│   └── .env.example
-├── frontend/
-│   └── public/
-│       └── index.html      # Full UI (single file)
-├── render.yaml             # Render deploy config
-└── README.md
+```mermaid
+flowchart LR
+    A["Markdown file or editor"] --> B["Parse Markdown with Marked"]
+    B --> C["Preview and edit the slide plan"]
+    C --> D["Export PowerPoint with PptxGenJS"]
 ```
 
-## 🎨 Design Language (Slide Master)
+Express serves the browser editor and the API. The editor sends Markdown to the server for parsing, then uses the returned slide plan for previews and export. During export, long slide titles are wrapped and sized to fit their text boxes.
 
-- **Background:** `#0A1628` (dark navy)
-- **Accent:** `#D4A843` (gold)
-- **Secondary:** `#1E8C8C` (teal)
-- **Fonts:** Calibri (titles), Calibri Light (body)
-- **Max 2 fonts, max 5 bullets/slide, no walls of text**
-- Every slide: top gold bar + bottom gold line for consistency
+## API
 
-## ✅ Hackathon Checklist
+| Endpoint | Request | Response |
+| --- | --- | --- |
+| `GET /api/health` | No body | JSON server status |
+| `POST /api/plan` | Multipart form with an `mdFile` upload | JSON deck with a title and slides |
+| `POST /api/export` | JSON with `deck` and an optional `theme` | Editable `.pptx` file |
+| `POST /api/generate` | Markdown upload as `mdFile` or JSON with a `markdown` field | Groq-generated `.pptx` file |
 
-- [x] Accepts `.md` file input (up to 5MB)
-- [x] 10–15 slides per output
-- [x] Slide Master design language applied
-- [x] Charts auto-generated from numerical data
-- [x] Tables rendered from tabular data
-- [x] Process/comparison infographics
-- [x] Title → Agenda → Exec Summary → Content → Charts → Conclusion
-- [x] Valid `.pptx` (pptxgenjs, compatible with PowerPoint, Google Slides, LibreOffice)
-- [x] Groq LLaMA-3.3-70b for AI orchestration
-- [x] Modular architecture (parser / AI structurer / renderer separated)
-- [x] Graceful error handling + fallback structure
-- [x] Deployed on Render
+For slide planning, optional `count` values are `6`, `10`, and `14`. Optional `audience` values are `general`, `executive`, `technical`, and `classroom`. For export, use `editorial`, `ledger`, or `afterhours` as the theme. The default is `editorial`.
+
+The `/api/plan` endpoint also accepts a JSON body with a `markdown` field for Groq-assisted planning. To use that option or `/api/generate`, create `backend/.env` and set `GROQ_API_KEY`. Set `GROQ_MODEL` to choose a model. The default is `openai/gpt-oss-120b`.
+
+## Project layout
+
+| Path | Role |
+| --- | --- |
+| [`backend/server.js`](backend/server.js) | Express routes and static file serving |
+| [`backend/markdownDeck.js`](backend/markdownDeck.js) | Markdown parsing and slide planning for **Build PPT** |
+| [`backend/studioPptx.js`](backend/studioPptx.js) | PowerPoint export and slide layouts |
+| [`frontend/public/`](frontend/public/) | Browser editor, styles, fonts, and slide previews |
+| [`render.yaml`](render.yaml) | Render deployment configuration |
+
+## License and author
+
+PPT-Gen tool is released under the [MIT License](LICENSE). The bundled Instrument fonts use the SIL Open Font License. [Instrument Sans license](frontend/public/fonts/instrument-sans-OFL.txt) · [Instrument Serif license](frontend/public/fonts/instrument-serif-OFL.txt)
+
+Built by [Arunn Pratap Singh](https://www.linkedin.com/in/arun-pratap-singh-944491292/).

@@ -59,7 +59,7 @@ async function generatePPTX(deck) {
   const pptx   = new PptxGenJS();
   pptx.layout  = "LAYOUT_WIDE";
   pptx.title   = deck.title || "Presentation";
-  pptx.author  = "Code EZ AI";
+  pptx.author  = "PPT-Gen tool";
 
   for (const sd of deck.slides) await addSlide(pptx, sd, deck);
   return Buffer.from(await pptx.stream());
@@ -133,7 +133,7 @@ function doTitle(s, sd, deck) {
   // Bottom bar
   box(s, 0, H-0.6, W, 0.6, C.navy);
   box(s, 0, H-0.6, W, 0.06, C.orange);
-  s.addText("Code EZ  ·  AI-Generated Research Presentation", {
+  s.addText("PPT-Gen tool  ·  AI-Generated Research Presentation", {
     x: C.mL, y: H-0.48, w: 9, h: 0.35,
     fontSize: 10, color: C.light, fontFace: C.fb,
   });

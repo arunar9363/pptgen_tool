@@ -6,14 +6,19 @@ const path = require("path");
 const { generatePPTX } = require("./pptxGenerator");
 const { parseMarkdown } = require("./markdownParser");
 const { structureContent } = require("./aiStructurer");
+const { normalizeDeck } = require("./studioDeck");
+const { createMarkdownDeck } = require("./markdownDeck");
+const { generateStudioPPTX } = require("./studioPptx");
+const { audiences, slideCounts, themes } = require("../frontend/public/deck-kit");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const MAX_MARKDOWN_BYTES = 5 * 1024 * 1024;
 
 // Multer — in-memory storage, max 5MB
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: MAX_MARKDOWN_BYTES + 1 },
   fileFilter: (req, file, cb) => {
     if (
       file.mimetype === "text/markdown" ||
@@ -35,7 +40,64 @@ app.use(express.static(path.join(__dirname, "../frontend/public")));
 
 // Health check
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", message: "Code EZ PPTX Generator is running" });
+  res.json({ status: "ok", message: "PPT-Gen tool is running" });
+});
+
+function sendPresentation(res, buffer, deck, filename) {
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.setHeader("X-Slide-Count", deck.slides.length);
+  res.setHeader("X-Title", encodeURIComponent(deck.title || "Presentation"));
+  return res.send(buffer);
+}
+
+app.post("/api/plan", upload.single("mdFile"), async (req, res) => {
+  const { audience = "general", count: requestedCount = 10 } = req.body || {};
+  const markdown = req.file ? req.file.buffer.toString("utf8") : req.body?.markdown;
+  const count = req.file ? Number(requestedCount) : requestedCount;
+  if (typeof markdown !== "string" || !markdown.trim()) {
+    return res.status(400).json({ error: "Add Markdown before building slides." });
+  }
+  if (Buffer.byteLength(markdown, "utf8") > MAX_MARKDOWN_BYTES) {
+    return res.status(413).json({ error: "The Markdown exceeds the 5 MB file limit." });
+  }
+  if (!Object.hasOwn(audiences, audience) || !slideCounts.includes(count)) {
+    return res.status(400).json({ error: "Choose a supported audience and slide count." });
+  }
+
+  try {
+    if (req.file) {
+      const sourceName = typeof req.body.sourceName === "string" ? req.body.sourceName : req.file.originalname;
+      const plan = createMarkdownDeck(markdown, sourceName, count, audience);
+      if (plan?.tooLong) return res.status(422).json({ error: "This Markdown needs more than 30 slides. Split it into smaller files and build each part." });
+      const deck = normalizeDeck(plan);
+      if (!deck) return res.status(400).json({ error: "This file has no Markdown text or tables to turn into slides." });
+      return res.json(deck);
+    }
+    const plan = await structureContent(parseMarkdown(markdown), markdown, { audience, count });
+    const deck = normalizeDeck(plan);
+    if (!deck) return res.status(502).json({ error: "No usable slides were returned. Try building again." });
+    return res.json(deck);
+  } catch (error) {
+    console.error("Slide planning error:", error.message);
+    return res.status(502).json({ error: "Slide planning is unavailable. Try again in a moment." });
+  }
+});
+
+app.post("/api/export", async (req, res) => {
+  const { deck, theme = "editorial" } = req.body || {};
+  const presentation = normalizeDeck(deck);
+  if (!presentation || !Object.hasOwn(themes, theme)) {
+    return res.status(400).json({ error: "Choose a theme and add at least one slide." });
+  }
+
+  try {
+    const buffer = await generateStudioPPTX(presentation, themes[theme]);
+    return sendPresentation(res, buffer, presentation, "PPT-Gen-tool.pptx");
+  } catch (error) {
+    console.error("PPTX export error:", error.message);
+    return res.status(500).json({ error: "PowerPoint export failed. Try exporting again." });
+  }
 });
 
 // Main generation endpoint — accepts file upload OR raw markdown text
@@ -57,7 +119,7 @@ app.post("/api/generate", upload.single("mdFile"), async (req, res) => {
       return res.status(400).json({ error: "Markdown content is empty" });
     }
 
-    if (Buffer.byteLength(markdownContent, "utf8") > 5 * 1024 * 1024) {
+    if (Buffer.byteLength(markdownContent, "utf8") > MAX_MARKDOWN_BYTES) {
       return res
         .status(400)
         .json({ error: "Markdown file exceeds 5MB limit" });
@@ -73,12 +135,7 @@ app.post("/api/generate", upload.single("mdFile"), async (req, res) => {
     const pptxBuffer = await generatePPTX(slideStructure);
 
     // Return the file
-    const filename = `CodeEZ_${Date.now()}.pptx`;
-    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
-    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-    res.setHeader("X-Slide-Count", slideStructure.slides.length);
-    res.setHeader("X-Title", encodeURIComponent(slideStructure.title || "Presentation"));
-    res.send(pptxBuffer);
+    return sendPresentation(res, pptxBuffer, slideStructure, `PPT-Gen-tool_${Date.now()}.pptx`);
   } catch (err) {
     console.error("Generation error:", err);
     res.status(500).json({
@@ -94,5 +151,5 @@ app.get("*", (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`✅ Code EZ PPTX Server running on port ${PORT}`);
+  console.log(`✅ PPT-Gen tool running on port ${PORT}`);
 });
